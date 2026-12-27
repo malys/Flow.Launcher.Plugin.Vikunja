@@ -1,0 +1,35 @@
+# Flow.Launcher.Plugin.Vikunja
+
+Search the open tasks of a [Vikunja](https://vikunja.io) instance from Flow Launcher, through the Vikunja API.
+
+Action keyword: `vk`.
+
+## Usage
+
+- `vk` lists the open tasks by due date; `vk words` searches the open tasks.
+- Enter opens the task in the default browser. Context menu (Shift+Enter): mark done, copy link.
+
+## Settings
+
+- URL: Flow Launcher settings > Plugins > Vikunja > `Vikunja URL`, or the `VIKUNJA_URL` environment variable (a trailing `/api/v1` is accepted).
+- API token: create one in Vikunja (Settings > API Tokens) with the `tasks` read and update permissions, store it in the `VIKUNJA_API_TOKEN` user environment variable, then restart Flow Launcher. The token is never stored in the plugin settings.
+
+## Install
+
+Requires Flow Launcher with Python 3.8+ (Flow can download its own Python). Standard library only, no `pip install`.
+
+```powershell
+git clone https://github.com/malys/Flow.Launcher.Plugin.Vikunja "$env:APPDATA\FlowLauncher\Plugins\Vikunja"
+```
+
+Then restart Flow Launcher. An application firewall must allow `python.exe` to reach the Vikunja server.
+
+## Check
+
+```powershell
+python main.py --selftest
+```
+
+## License
+
+MIT

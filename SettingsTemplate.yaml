@@ -1,0 +1,7 @@
+body:
+  - type: input
+    attributes:
+      name: base_url
+      label: Vikunja URL
+      description: Empty uses the VIKUNJA_URL environment variable. API token from VIKUNJA_API_TOKEN
+      defaultValue: ""
