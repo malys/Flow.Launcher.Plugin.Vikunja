@@ -1,5 +1,6 @@
 """Flow Launcher plugin `Vikunja`: open tasks of a Vikunja instance (keyword `vk`).
-`vk` lists open tasks by due date, `vk words` searches them. Enter opens the task; context menu
+`vk` lists open tasks by due date, `vk words` searches them; the `filter` setting holds the default
+Vikunja filter, `vk @name words` uses a named filter of the `filters` setting. Enter opens the task; context menu
 (Shift+Enter): mark done, copy link. URL from the plugin settings or the VIKUNJA_URL environment
 variable; API token from VIKUNJA_API_TOKEN. Standard library only: Flow runs
 `main.py <JSON-RPC request>` and reads the JSON answer on stdout. Self-check: `python main.py --selftest`."""
@@ -14,6 +15,8 @@ import urllib.request
 import cache
 
 ICON = "icon.png"
+KEYWORD = "vk"  # autocompletion writes the whole query, keyword included
+DEFAULT_FILTER = "done = false"
 LIMIT = 15
 TIMEOUT = 5
 
@@ -46,15 +49,38 @@ def subtitle(task):
     return " · ".join(parts)
 
 
+def named_filters(settings):
+    """{name: Vikunja filter} from the `filters` setting, one `name: filter` per line."""
+    found = {}
+    for line in (settings.get("filters") or "").splitlines():
+        name, sep, expression = line.partition(":")
+        if sep and name.strip() and expression.strip():
+            found[name.strip().lower()] = expression.strip()
+    return found
+
+
 def query(text, settings):
     base = base_url(settings)
     if not base:
         return message("Vikunja: set the Vikunja URL in the plugin settings or VIKUNJA_URL", "Flow settings > Plugins > Vikunja")
     if not os.environ.get("VIKUNJA_API_TOKEN"):
         return message("Vikunja: set the VIKUNJA_API_TOKEN environment variable", "Then restart Flow Launcher")
-    params = {"filter": "done = false", "sort_by": "due_date", "order_by": "asc", "per_page": LIMIT}
-    if text.strip():
-        params["s"] = text.strip()
+    expression = (settings.get("filter") or "").strip() or DEFAULT_FILTER
+    text = text.strip()
+    if text.startswith("@"):  # `vk @name words`: named filter from the settings
+        name, space, text = text[1:].partition(" ")
+        filters = named_filters(settings)
+        if name.lower() not in filters or not space:  # still typing the name: suggest the matching filters
+            return [{"Title": "@" + n, "SubTitle": f, "IcoPath": ICON, "Score": 100,
+                     "AutoCompleteText": f"{KEYWORD} @{n} ",
+                     "JsonRPCAction": {"method": "Flow.Launcher.ChangeQuery",
+                                       "parameters": [f"{KEYWORD} @{n} ", False], "dontHideAfterAction": True}}
+                    for n, f in filters.items() if n.startswith(name.lower())] or message(
+                "Vikunja: no filter @" + name, "Add `name: filter` lines in Flow settings > Plugins > Vikunja")
+        expression, text = filters[name.lower()], text.strip()
+    params = {"filter": expression, "sort_by": "due_date", "order_by": "asc", "per_page": LIMIT}
+    if text:
+        params["s"] = text
     try:
         path = "/tasks?" + urllib.parse.urlencode(params)
         tasks = cache.cached("Vikunja", base + path, lambda: api(base, path), ttl=60) or []
@@ -110,6 +136,15 @@ def selftest():
         assert "s=ged" in calls[0][0] and "done+%3D+false" in calls[0][0], calls
         done(7, {"base_url": "https://vk.example"})
         assert calls[-1] == ("/tasks/7", {"id": 7, "title": "t", "done": True}), calls
+        named = {"base_url": "https://vk.example", "filter": "done = false && priority >= 3",
+                 "filters": "moi: done = false && assignees in 'me@x'\nbad line\nurgent: priority >= 4"}
+        query("", named)
+        assert "priority+%3E%3D+3" in calls[-1][0], calls
+        query("@moi audit", named)
+        assert "assignees+in+%27me%40x%27" in calls[-1][0] and "s=audit" in calls[-1][0], calls
+        suggestions = query("@u", named)
+        assert [r["AutoCompleteText"] for r in suggestions] == ["vk @urgent "], suggestions
+        assert query("@nope ", named)[0]["Title"] == "Vikunja: no filter @nope"
     finally:
         api = real
     print("selftest ok")

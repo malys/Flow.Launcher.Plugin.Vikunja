@@ -7,12 +7,16 @@ Action keyword: `vk`.
 ## Usage
 
 - `vk` lists the open tasks by due date; `vk words` searches the open tasks.
+- `vk @name words` uses a named filter; `vk @` lists them, Tab completes the name.
 - Enter opens the task in the default browser. Context menu (Shift+Enter): mark done, copy link.
 
 ## Settings
 
 - URL: Flow Launcher settings > Plugins > Vikunja > `Vikunja URL`, or the `VIKUNJA_URL` environment variable (a trailing `/api/v1` is accepted).
 - API token: create one in Vikunja (Settings > API Tokens) with the `tasks` read and update permissions, store it in the `VIKUNJA_API_TOKEN` user environment variable, then restart Flow Launcher. The token is never stored in the plugin settings.
+
+- `Default filter`: [Vikunja filter](https://vikunja.io/docs/filters) applied to every query, for example `done = false && assignees in 'me@example.com'` (default `done = false`).
+- `Named filters`: one `name: filter` line each, for example `urgent: done = false && priority >= 4`.
 
 ## Install
 

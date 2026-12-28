@@ -5,3 +5,15 @@ body:
       label: Vikunja URL
       description: Empty uses the VIKUNJA_URL environment variable. API token from VIKUNJA_API_TOKEN
       defaultValue: ""
+  - type: input
+    attributes:
+      name: filter
+      label: Default filter
+      description: "Vikunja filter syntax, for example: done = false && assignees in 'me@example.com'. Empty uses done = false"
+      defaultValue: ""
+  - type: textarea
+    attributes:
+      name: filters
+      label: Named filters (one 'name: filter' per line)
+      description: "vk @name words uses that filter, for example: urgent: done = false && priority >= 4"
+      defaultValue: ""
