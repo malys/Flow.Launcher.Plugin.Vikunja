@@ -66,7 +66,7 @@ def query(text, settings):
     if not os.environ.get("VIKUNJA_API_TOKEN"):
         return message("Vikunja: set the VIKUNJA_API_TOKEN environment variable", "Then restart Flow Launcher")
     expression = (settings.get("filter") or "").strip() or DEFAULT_FILTER
-    text = text.strip()
+    text = text.lstrip()  # keep a trailing space: it ends a `@name`
     if text.startswith("@"):  # `vk @name words`: named filter from the settings
         name, space, text = text[1:].partition(" ")
         filters = named_filters(settings)
@@ -79,8 +79,8 @@ def query(text, settings):
                 "Vikunja: no filter @" + name, "Add `name: filter` lines in Flow settings > Plugins > Vikunja")
         expression, text = filters[name.lower()], text.strip()
     params = {"filter": expression, "sort_by": "due_date", "order_by": "asc", "per_page": LIMIT}
-    if text:
-        params["s"] = text
+    if text.strip():
+        params["s"] = text.strip()
     try:
         path = "/tasks?" + urllib.parse.urlencode(params)
         tasks = cache.cached("Vikunja", base + path, lambda: api(base, path), ttl=60) or []
@@ -145,6 +145,8 @@ def selftest():
         suggestions = query("@u", named)
         assert [r["AutoCompleteText"] for r in suggestions] == ["vk @urgent "], suggestions
         assert query("@nope ", named)[0]["Title"] == "Vikunja: no filter @nope"
+        query("@urgent ", named)  # Flow keeps the trailing space of a completed name
+        assert "priority+%3E%3D+4" in calls[-1][0] and "s=" not in calls[-1][0], calls
     finally:
         api = real
     print("selftest ok")
