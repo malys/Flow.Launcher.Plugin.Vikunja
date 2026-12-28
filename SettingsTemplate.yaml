@@ -14,6 +14,6 @@ body:
   - type: textarea
     attributes:
       name: filters
-      label: Named filters (one 'name: filter' per line)
+      label: "Named filters (one 'name: filter' per line)"
       description: "vk @name words uses that filter, for example: urgent: done = false && priority >= 4"
       defaultValue: ""
