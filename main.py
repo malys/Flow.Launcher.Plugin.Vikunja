@@ -11,6 +11,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import cache
+
 ICON = "icon.png"
 LIMIT = 15
 TIMEOUT = 5
@@ -54,7 +56,8 @@ def query(text, settings):
     if text.strip():
         params["s"] = text.strip()
     try:
-        tasks = api(base, "/tasks?" + urllib.parse.urlencode(params)) or []
+        path = "/tasks?" + urllib.parse.urlencode(params)
+        tasks = cache.cached("Vikunja", base + path, lambda: api(base, path), ttl=60) or []
     except urllib.error.HTTPError as exc:
         return message(f"Vikunja: HTTP {exc.code}", "Check VIKUNJA_API_TOKEN (expired?) and the Vikunja URL")
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
@@ -83,9 +86,11 @@ def done(task_id, settings):
     task = api(base, f"/tasks/{int(task_id)}")
     task["done"] = True
     api(base, f"/tasks/{int(task_id)}", task)
+    cache.clear("Vikunja")  # the task must leave the list now, not in a minute
 
 
 def selftest():
+    cache.ROOT = None  # tests never touch the real cache
     global api
     assert base_url({"base_url": "https://vk.example/api/v1/"}) == "https://vk.example"
     assert base_url({"base_url": "https://vk.example/"}) == "https://vk.example"
