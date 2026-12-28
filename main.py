@@ -128,6 +128,11 @@ if __name__ == "__main__":
     elif method == "open":
         os.startfile(params[0])
     elif method == "done":
-        done(params[0], settings)
+        try:  # an exception here reaches Flow as a fatal error that closes its window
+            done(params[0], settings)
+        except (urllib.error.URLError, OSError) as exc:
+            reason = f"HTTP {exc.code}" if isinstance(exc, urllib.error.HTTPError) else "unreachable"
+            sys.stdout.buffer.write(json.dumps({"method": "Flow.Launcher.ShowMsg", "parameters": [
+                "Vikunja: task not marked done", reason + " · check VIKUNJA_API_TOKEN", ""]}).encode("utf-8"))
     elif method == "copy":
         subprocess.run(["clip"], input=params[0].encode("utf-16"), creationflags=subprocess.CREATE_NO_WINDOW, check=False)
