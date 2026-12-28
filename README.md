@@ -32,4 +32,4 @@ python main.py --selftest
 
 ## License
 
-MIT
+[GPL-3.0-or-later](LICENSE).
