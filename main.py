@@ -2,8 +2,8 @@
 `vk` lists open tasks by due date, `vk words` searches them; the `filter` setting holds the default
 Vikunja filter, `vk @name words` uses a named filter of the `filters` setting. Enter opens the task; context menu
 (Shift+Enter): mark done, copy link. URL from the plugin settings or the VIKUNJA_URL environment
-variable; API token from VIKUNJA_API_TOKEN. Standard library only: Flow runs
-`main.py <JSON-RPC request>` and reads the JSON answer on stdout. Self-check: `python main.py --selftest`."""
+variable; API token from VIKUNJA_API_TOKEN. Standard library only: Flow
+keeps `main.py` running and talks JSON-RPC to it (rpc.py). Self-check: `python main.py --selftest`."""
 import json
 import os
 import subprocess
@@ -13,6 +13,7 @@ import urllib.parse
 import urllib.request
 
 import cache
+import rpc
 
 ICON = "icon.png"
 KEYWORD = "vk"  # autocompletion writes the whole query, keyword included
@@ -115,6 +116,19 @@ def done(task_id, settings):
     cache.clear("Vikunja")  # the task must leave the list now, not in a minute
 
 
+def mark_done(task_id):
+    try:
+        done(task_id, rpc.settings)
+    except (urllib.error.URLError, OSError) as exc:
+        reason = f"HTTP {exc.code}" if isinstance(exc, urllib.error.HTTPError) else "unreachable"
+        rpc.flow("ShowMsg", "Vikunja: task not marked done", reason + " · check VIKUNJA_API_TOKEN", "")
+
+
+def copy(text):
+    subprocess.run(["clip"], input=text.encode("utf-16"), stdout=subprocess.DEVNULL,  # stdout is Flow's channel
+                   creationflags=subprocess.CREATE_NO_WINDOW, check=False)
+
+
 def selftest():
     cache.ROOT = None  # tests never touch the real cache
     global api
@@ -156,20 +170,5 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         selftest()
         sys.exit()
-    request = json.loads(sys.argv[1])
-    method, params = request.get("method"), request.get("parameters") or []
-    settings = request.get("settings") or {}
-    if method in ("query", "context_menu"):
-        answer = query(params[0], settings) if method == "query" else context_menu(*params[0])
-        sys.stdout.buffer.write(json.dumps({"result": answer}).encode("utf-8"))
-    elif method == "open":
-        os.startfile(params[0])
-    elif method == "done":
-        try:  # an exception here reaches Flow as a fatal error that closes its window
-            done(params[0], settings)
-        except (urllib.error.URLError, OSError) as exc:
-            reason = f"HTTP {exc.code}" if isinstance(exc, urllib.error.HTTPError) else "unreachable"
-            sys.stdout.buffer.write(json.dumps({"method": "Flow.Launcher.ShowMsg", "parameters": [
-                "Vikunja: task not marked done", reason + " · check VIKUNJA_API_TOKEN", ""]}).encode("utf-8"))
-    elif method == "copy":
-        subprocess.run(["clip"], input=params[0].encode("utf-16"), creationflags=subprocess.CREATE_NO_WINDOW, check=False)
+    rpc.serve({"query": query, "context_menu": lambda data: context_menu(*data),
+               "open": os.startfile, "done": mark_done, "copy": copy})

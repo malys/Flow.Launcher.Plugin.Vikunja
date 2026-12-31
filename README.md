@@ -28,6 +28,11 @@ git clone https://github.com/malys/Flow.Launcher.Plugin.Vikunja "$env:APPDATA\Fl
 
 Then restart Flow Launcher. An application firewall must allow `python.exe` to reach the Vikunja server.
 
+## Update
+
+Run `git pull` in the plugin folder, then restart Flow Launcher: Flow keeps the plugin running and loads new code only at startup.
+Do not use Flow's "Reload Plugin Data": in Flow 2.1.4 it stops the plugins of this type until the next restart.
+
 ## Check
 
 ```powershell

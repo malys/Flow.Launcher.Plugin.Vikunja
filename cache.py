@@ -1,5 +1,5 @@
 """JSON cache shared by malys' Flow Launcher plugins (same file in each plugin repository).
-Flow starts a new Python process for every query: this keeps results between processes, in
+Keeps results between queries and Flow restarts, in
 %APPDATA%\\FlowLauncher\\Cache\\Plugins\\<plugin>. Self-check: `python cache.py`.
 
 SPDX-License-Identifier: GPL-3.0-or-later"""
@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import tempfile
+import threading
 import time
 
 ROOT = os.path.join(os.environ.get("APPDATA", ""), "FlowLauncher", "Cache", "Plugins")  # None: no cache (tests)
@@ -33,7 +34,7 @@ def cached(plugin, key, compute, ttl=None, files=()):
         pass
     value = compute()
     os.makedirs(folder(plugin), exist_ok=True)
-    tmp = f"{path}.{os.getpid()}.tmp"  # Flow runs queries in parallel: write aside, then swap
+    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"  # queries run in parallel threads: write aside, then swap
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"time": time.time(), "stamp": stamp, "value": value}, f)
     os.replace(tmp, path)
